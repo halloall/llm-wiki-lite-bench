@@ -5,6 +5,7 @@
 ## Sources to ingest
 
 - [raw/race.docx](../raw/race.docx) ([text version](../raw/race.docx.md))
+- [raw/race2.docx](../raw/race2.docx) ([text version](../raw/race2.docx.md))
 
 ## Fix
 
