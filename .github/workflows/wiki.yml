@@ -72,7 +72,6 @@ jobs:
             git add raw wiki/index.md wiki/todo.md
             if git diff --cached --quiet; then pushed=1; break; fi
             git commit -qm "Update index and to-do list"
-            if [ $try = 1 ]; then echo WINDOW; sleep 25; fi # test only
             if git push -q origin "HEAD:$BRANCH"; then pushed=1; break; fi
             sleep 3 # someone else pushed first: try again with their commit
           done
