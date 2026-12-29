@@ -2,7 +2,6 @@ name: Wiki
 
 on:
   push:
-    paths-ignore: ["*"] # files in the root folder, such as README.md, are not part of the wiki
   workflow_dispatch:
 
 concurrency:
@@ -13,60 +12,41 @@ permissions:
   contents: read
 
 jobs:
-  # GitHub bills every job as at least one full minute, so everything is in one job, on the cheapest runner.
-  wiki:
+  build:
     if: github.ref_name == github.event.repository.default_branch
-    # It has a slow CPU. If a run takes over 3 minutes, set the repository variable WIKI_RUNNER to ubuntu-latest.
-    runs-on: ${{ vars.WIKI_RUNNER || 'ubuntu-slim' }}
-    timeout-minutes: 15 # the most ubuntu-slim allows
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
-      pages: write
-      id-token: write
-    environment: # only when GitHub Pages is on
-      name: ${{ github.event.repository.has_pages && 'github-pages' || '' }}
-      url: ${{ steps.deploy.outputs.page_url }}
-    env:
-      PIP_BREAK_SYSTEM_PACKAGES: 1 # the runner is thrown away afterwards
-      PIP_DISABLE_PIP_VERSION_CHECK: 1
+      pages: read
+    outputs:
+      pages: ${{ steps.pages.outputs.enabled }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref_name }} # latest commit, even if this run was queued
           fetch-depth: 0 # page dates come from git history
-          filter: blob:none # but old versions of files are not needed
 
-      - name: Check whether GitHub Pages is on
-        id: pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HAS_PAGES: ${{ github.event.repository.has_pages }}
-        run: |
-          if [ "$HAS_PAGES" = true ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" = workflow ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Website not published. Turn it on in Settings > Pages > Source: GitHub Actions, then choose Actions > Wiki > Run workflow."
-          fi
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
 
-      - name: Convert documents, update the index and to-do list, build the website
+      - name: Convert documents, update the index and to-do list
         env:
           BRANCH: ${{ github.ref_name }}
-          SITE: ${{ steps.pages.outputs.enabled && 'site' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if [ -n "$SITE" ]; then pip install -q markdown-it-py==4.4.0 mdit-py-plugins==0.8.0; fi
           pushed=
           for try in 1 2 3; do
             # Always start from the newest commit, so the index matches the pages it is pushed with.
             git fetch -q origin "$BRANCH"
             git reset -q --hard FETCH_HEAD
-            if packages=$(python3 .github/builder/wiki.py needs-convert); then
-              pip install -q $packages
-              python3 .github/builder/wiki.py convert
+            if python .github/builder/wiki.py needs-convert; then
+              pip install -q "markitdown[pdf,docx,pptx,xlsx,xls]==0.1.10"
+              python .github/builder/wiki.py convert
             fi
-            built=1
-            python3 .github/builder/wiki.py index $SITE || built= # still push the to-do list, which says what is wrong
+            python .github/builder/wiki.py index
             git add raw wiki/index.md wiki/todo.md
             if git diff --cached --quiet; then pushed=1; break; fi
             git commit -qm "Update index and to-do list"
@@ -74,12 +54,39 @@ jobs:
             sleep 3 # someone else pushed first: try again with their commit
           done
           cat wiki/todo.md >> "$GITHUB_STEP_SUMMARY"
-          if grep -q '^## Fix$' wiki/todo.md; then echo "::warning::The wiki has problems to fix. See wiki/todo.md."; fi
-          [ -n "$pushed" ] && [ -n "$built" ]
+          python .github/builder/wiki.py check > /dev/null || echo "::warning::The wiki has problems to fix. See wiki/todo.md."
+          [ -n "$pushed" ]
+
+      - name: Build website
+        run: |
+          pip install -q markdown-it-py==4.4.0 mdit-py-plugins==0.8.0
+          python .github/builder/wiki.py site
+
+      - name: Check whether GitHub Pages is on
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null)" = workflow ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Website not published. Turn it on in Settings > Pages > Source: GitHub Actions, then run this workflow again."
+          fi
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: steps.pages.outputs.enabled
+        if: steps.pages.outputs.enabled == 'true'
 
+  publish:
+    needs: build
+    if: needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        if: steps.pages.outputs.enabled
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
