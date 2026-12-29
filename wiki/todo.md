@@ -2,4 +2,6 @@
 
 # To do
 
-Nothing to do.
+## Sources to ingest
+
+- [raw/attention.pdf](../raw/attention.pdf) ([text version](../raw/attention.pdf.md))
