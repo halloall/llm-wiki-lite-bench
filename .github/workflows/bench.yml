@@ -8,33 +8,22 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-latest, ubuntu-slim]
-        task: [wiki-100, wiki-500, wiki-2000, wiki-5000, pip-full, pip-pdf, pip-office, clone, pdf]
+        pages: [500, 1000, 2000, 3500]
+        rep: [1, 2, 3]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: run
-        env: {TASK: "${{ matrix.task }}", RUNNER_KIND: "${{ matrix.runner }}"}
+        env: {PAGES: "${{ matrix.pages }}", RUNNER_KIND: "${{ matrix.runner }}"}
         run: |
-          t() { local n=$1 s e; shift; s=$(date +%s.%N); "$@" > /tmp/out 2>&1 || { echo "FAILED $n"; tail -5 /tmp/out; }; e=$(date +%s.%N); echo "RESULT $RUNNER_KIND $TASK $n $(echo "$e $s" | awk '{printf "%.1f", $1-$2}')"; }
-          python3 --version; nproc
-          case $TASK in
-          wiki-*)
-            pip install -q markdown-it-py==4.4.0 mdit-py-plugins==0.8.0
-            python3 gen.py /tmp/w ${TASK#wiki-} 50; export WIKI_ROOT=/tmp/w
-            old() { python3 old/wiki.py index; python3 old/wiki.py check >/dev/null; python3 old/wiki.py site; }
-            t old old; cp -r /tmp/w/_site /tmp/o; cp /tmp/w/wiki/todo.md /tmp/w/wiki/index.md /tmp/o/
-            t new python3 new/wiki.py index site; cp /tmp/w/wiki/todo.md /tmp/w/wiki/index.md /tmp/w/_site/
-            diff -r /tmp/o /tmp/w/_site > /dev/null && echo "RESULT $RUNNER_KIND $TASK same-output yes" || echo "RESULT $RUNNER_KIND $TASK same-output NO" ;;
-          pip-full) t install pip install -q "markitdown[pdf,docx,pptx,xlsx,xls]==0.1.10" ;;
-          pip-pdf) t install pip install -q pdfminer.six==20260107; t site-packages pip install -q markdown-it-py==4.4.0 mdit-py-plugins==0.8.0 ;;
-          pip-office) t install pip install -q "markitdown[docx,pptx,xlsx,xls]==0.1.10" ;;
-          clone)
-            u=https://github.com/papers-we-love/papers-we-love
-            t full git clone -q $u /tmp/a; t blobless git clone -q --filter=blob:none $u /tmp/b
-            du -sh /tmp/a /tmp/b /tmp/a/.git /tmp/b/.git ;;
-          pdf)
-            pip install -q pdfminer.six==20260107; mkdir -p /tmp/p/raw /tmp/p/wiki
-            for i in 1706.03762 2005.14165 2303.08774; do curl -sfL -o /tmp/p/raw/$i.pdf https://arxiv.org/pdf/$i; done
-            export WIKI_ROOT=/tmp/p; t convert-3 python3 new/wiki.py convert; cat /tmp/out; wc -c /tmp/p/raw/*; grep -c -- '<!-- page' /tmp/p/raw/*.md ;;
-          esac
+          pip install -q markdown-it-py==4.4.0 mdit-py-plugins==0.8.0
+          python3 gen.py /tmp/w $PAGES 5; export WIKI_ROOT=/tmp/w
+          cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max 2>/dev/null | tr '\n' ' '; grep -m1 'model name' /proc/cpuinfo
+          python3 - <<'P'
+          import os, resource, subprocess, sys, time
+          s = time.time(); subprocess.run([sys.executable, "new/wiki.py", "index", "site"], check=True); wall = time.time() - s
+          u = resource.getrusage(resource.RUSAGE_CHILDREN)
+          print(f"RESULT {os.environ['RUNNER_KIND']:14} {os.environ['PAGES']:>5} wall={wall:.1f} user={u.ru_utime:.1f} sys={u.ru_stime:.1f} rss={u.ru_maxrss//1024}MB majfault={u.ru_majflt}")
+          P
+          grep -E 'throttled' /sys/fs/cgroup/cpu.stat 2>/dev/null | tr '\n' ' '
