@@ -4,6 +4,8 @@
 
 ## Sources to ingest
 
+- [raw/final.docx](../raw/final.docx) ([text version](../raw/final.docx.md))
+- [raw/final.pdf](../raw/final.pdf) ([text version](../raw/final.pdf.md))
 - [raw/race.docx](../raw/race.docx) ([text version](../raw/race.docx.md))
 - [raw/race2.docx](../raw/race2.docx) ([text version](../raw/race2.docx.md))
 
