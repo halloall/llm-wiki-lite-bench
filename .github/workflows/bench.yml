@@ -7,23 +7,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, ubuntu-slim]
-        pages: [500, 1000, 2000, 3500]
-        rep: [1, 2, 3]
-    runs-on: ${{ matrix.runner }}
+        how: [pip, pip-nocompile, uv]
+        rep: [1, 2, 3, 4]
+    runs-on: ubuntu-slim
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: run
-        env: {PAGES: "${{ matrix.pages }}", RUNNER_KIND: "${{ matrix.runner }}"}
+        env: {HOW: "${{ matrix.how }}"}
         run: |
-          pip install -q markdown-it-py==4.4.0 mdit-py-plugins==0.8.0
-          python3 gen.py /tmp/w $PAGES 5; export WIKI_ROOT=/tmp/w
-          cat /sys/fs/cgroup/cpu.max /sys/fs/cgroup/memory.max 2>/dev/null | tr '\n' ' '; grep -m1 'model name' /proc/cpuinfo
-          python3 - <<'P'
-          import os, resource, subprocess, sys, time
-          s = time.time(); subprocess.run([sys.executable, "new/wiki.py", "index", "site"], check=True); wall = time.time() - s
-          u = resource.getrusage(resource.RUSAGE_CHILDREN)
-          print(f"RESULT {os.environ['RUNNER_KIND']:14} {os.environ['PAGES']:>5} wall={wall:.1f} user={u.ru_utime:.1f} sys={u.ru_stime:.1f} rss={u.ru_maxrss//1024}MB majfault={u.ru_majflt}")
-          P
-          grep -E 'throttled' /sys/fs/cgroup/cpu.stat 2>/dev/null | tr '\n' ' '
+          t() { local n=$1 s e; shift; s=$(date +%s.%N); "$@" > /tmp/out 2>&1 || { echo "FAILED $n"; tail -5 /tmp/out; }; e=$(date +%s.%N); echo "RESULT $HOW $n $(echo "$e $s" | awk '{printf "%.1f", $1-$2}')"; }
+          case $HOW in
+            pip) i="pip install -q" ;;
+            pip-nocompile) i="pip install -q --no-compile" ;;
+            uv) t get-uv pip install -q uv; i="uv pip install -q --system --break-system-packages"; [ -w /usr/lib/python3/dist-packages ] || i="sudo $(which uv) pip install -q --system --break-system-packages" ;;
+          esac
+          t site $i markdown-it-py==4.4.0 mdit-py-plugins==0.8.0
+          t pdf $i pdfminer.six==20260107
+          t office $i "markitdown[docx,pptx,xlsx,xls]==0.1.10"
+          t import-office python3 -c "import markitdown, pdfminer, markdown_it; markitdown.MarkItDown(enable_plugins=False)"
