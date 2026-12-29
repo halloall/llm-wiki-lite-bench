@@ -6,6 +6,7 @@
 
 - No page named `no-such-page-57`, linked from [Source answer query. 57](sources/page-57.md).
 - No page named `no-such-page-7`, linked from [Data idea merge. 7](queries/page-7.md).
+- `wiki/link.md` is a symlink. Replace it with the file itself, or delete it.
 
 ## Ideas (optional)
 
