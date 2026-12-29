@@ -1,3 +1,0 @@
-# Plan
-
-Ship it.
