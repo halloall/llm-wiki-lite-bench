@@ -16,8 +16,9 @@ jobs:
   # GitHub bills every job as at least one full minute, so everything is in one job, on the cheapest runner.
   wiki:
     if: github.ref_name == github.event.repository.default_branch
-    runs-on: ubuntu-slim
-    timeout-minutes: 15 # the most this runner allows
+    # It has a slow CPU. If a run takes over 3 minutes, set the repository variable WIKI_RUNNER to ubuntu-latest.
+    runs-on: ${{ vars.WIKI_RUNNER || 'ubuntu-slim' }}
+    timeout-minutes: 15 # the most ubuntu-slim allows
     permissions:
       contents: write
       pages: write

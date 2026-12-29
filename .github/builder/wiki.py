@@ -13,6 +13,7 @@ The relevance weights, cluster metrics and graph insights are ported to Python f
 LLM Wiki, Copyright (C) 2024-2026 Yong Su, https://github.com/nashsu/llm_wiki
 """
 import difflib
+import heapq
 import html
 import json
 import math
@@ -679,7 +680,7 @@ def build_site(w):
                     for label, raw, url in p.cites) + "</ul>")
             if w.inbound[p.id]:
                 aside.append("<h2>Linked from</h2>" + page_list(sorted(w.inbound[p.id]), up))
-            more = [q for _, q in sorted(w.related[p.id]) if q not in w.near[p.id]][:5]
+            more = [q for _, q in heapq.nsmallest(5, (r for r in w.related[p.id] if r[1] not in w.near[p.id]))]
             if more:
                 aside.append("<h2>Related, not linked</h2>" + page_list(more, up))
             aside.append(
