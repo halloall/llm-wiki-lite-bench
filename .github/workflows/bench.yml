@@ -1,0 +1,40 @@
+name: Bench
+on: {push: {branches: [bench]}}
+permissions: {contents: read}
+env: {PIP_BREAK_SYSTEM_PACKAGES: 1, PIP_DISABLE_PIP_VERSION_CHECK: 1}
+jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-slim]
+        task: [wiki-100, wiki-500, wiki-2000, wiki-5000, pip-full, pip-pdf, pip-office, clone, pdf]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: run
+        env: {TASK: "${{ matrix.task }}", RUNNER_KIND: "${{ matrix.runner }}"}
+        run: |
+          t() { local n=$1 s e; shift; s=$(date +%s.%N); "$@" > /tmp/out 2>&1 || { echo "FAILED $n"; tail -5 /tmp/out; }; e=$(date +%s.%N); echo "RESULT $RUNNER_KIND $TASK $n $(echo "$e $s" | awk '{printf "%.1f", $1-$2}')"; }
+          python3 --version; nproc
+          case $TASK in
+          wiki-*)
+            pip install -q markdown-it-py==4.4.0 mdit-py-plugins==0.8.0
+            python3 gen.py /tmp/w ${TASK#wiki-} 50; export WIKI_ROOT=/tmp/w
+            old() { python3 old/wiki.py index; python3 old/wiki.py check >/dev/null; python3 old/wiki.py site; }
+            t old old; cp -r /tmp/w/_site /tmp/o; cp /tmp/w/wiki/todo.md /tmp/w/wiki/index.md /tmp/o/
+            t new python3 new/wiki.py index site; cp /tmp/w/wiki/todo.md /tmp/w/wiki/index.md /tmp/w/_site/
+            diff -r /tmp/o /tmp/w/_site > /dev/null && echo "RESULT $RUNNER_KIND $TASK same-output yes" || echo "RESULT $RUNNER_KIND $TASK same-output NO" ;;
+          pip-full) t install pip install -q "markitdown[pdf,docx,pptx,xlsx,xls]==0.1.10" ;;
+          pip-pdf) t install pip install -q pdfminer.six==20260107; t site-packages pip install -q markdown-it-py==4.4.0 mdit-py-plugins==0.8.0 ;;
+          pip-office) t install pip install -q "markitdown[docx,pptx,xlsx,xls]==0.1.10" ;;
+          clone)
+            u=https://github.com/papers-we-love/papers-we-love
+            t full git clone -q $u /tmp/a; t blobless git clone -q --filter=blob:none $u /tmp/b
+            du -sh /tmp/a /tmp/b /tmp/a/.git /tmp/b/.git ;;
+          pdf)
+            pip install -q pdfminer.six==20260107; mkdir -p /tmp/p/raw /tmp/p/wiki
+            for i in 1706.03762 2005.14165 2303.08774; do curl -sfL -o /tmp/p/raw/$i.pdf https://arxiv.org/pdf/$i; done
+            export WIKI_ROOT=/tmp/p; t convert-3 python3 new/wiki.py convert; cat /tmp/out; wc -c /tmp/p/raw/*; grep -c -- '<!-- page' /tmp/p/raw/*.md ;;
+          esac

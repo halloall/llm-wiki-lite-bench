@@ -1,0 +1,119 @@
+/* The one flourish: links and the current page look like highlighter strokes. */
+:root {
+  color-scheme: light dark;
+  --paper: #ffffff; --wash: #f0f4f9; --ink: #1c2b45; --soft: #54637c; --line: #d5deea;
+  --marker: #ffe35a; --marker-ink: #1c2b45;
+  --hue-1: #257de0; --hue-2: #f47230; --hue-3: #00b894; --hue-rest: #8593a8;
+  --read: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", serif;
+  --ui: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", "Noto Sans", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #152036; --wash: #1e2c47; --ink: #e8eef8; --soft: #a3b1c8; --line: #34435f;
+    --marker: #7a6a12; --marker-ink: #ffffff;
+    --hue-1: #338ced; --hue-2: #e76624; --hue-3: #00a888; --hue-rest: #8895ac;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.65 var(--read);
+  display: grid; grid-template-columns: 15rem minmax(0, 1fr) 15rem; column-gap: 3rem;
+  grid-template-areas: "head main side" "foot foot foot"; grid-template-rows: 1fr auto;
+  min-height: 100vh; overflow-wrap: break-word;
+}
+header, aside, footer, .graph, .summary, .listing, .tags { font-family: var(--ui); }
+a { color: inherit; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid var(--hue-1); outline-offset: 2px; }
+.skip { position: absolute; left: -99rem; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--paper); padding: .5rem; z-index: 9; }
+
+header { grid-area: head; background: var(--wash); padding: 1.75rem 1.25rem; font-size: .95rem; line-height: 1.4; }
+.site { font-weight: 700; font-size: 1.15rem; text-decoration: none; }
+.menu { display: none; }
+.search { position: relative; margin: 1.25rem 0; }
+.search input {
+  width: 100%; font: inherit; color: inherit; background: var(--paper);
+  border: 1px solid var(--soft); border-radius: 4px; padding: .45rem .6rem;
+}
+.results {
+  position: absolute; z-index: 5; top: 100%; left: 0; width: min(26rem, 88vw); max-height: 70vh; overflow: auto;
+  margin: .25rem 0 0; padding: 0; list-style: none; background: var(--paper);
+  border: 1px solid var(--soft); border-radius: 4px;
+}
+.results a { display: block; padding: .5rem .75rem; text-decoration: none; }
+.results a:hover, .results a:focus { background: var(--marker); color: var(--marker-ink); }
+.results small { display: block; opacity: .8; }
+.results p { margin: 0; padding: .5rem .75rem; }
+nav ul { list-style: none; margin: 0 0 1.25rem; padding: 0; }
+nav a { display: flex; justify-content: space-between; text-decoration: none; padding: .25rem .4rem; margin: 0 -.4rem; }
+nav a:hover { text-decoration: underline; }
+nav a[aria-current] { background: var(--marker); color: var(--marker-ink); }
+.count { opacity: .75; font-variant-numeric: tabular-nums; }
+
+main { grid-area: main; padding: 2.5rem 0 4rem; max-width: 44rem; width: 100%; justify-self: center; }
+main:has(.graph) { max-width: 62rem; }
+main:has(.graph) > :not(.graph) { max-width: 44rem; }
+h1, h2, h3, h4 { font-family: var(--ui); line-height: 1.2; text-wrap: balance; }
+h1 { font-size: 2.2rem; margin: 0 0 .75rem; }
+h2 { font-size: 1.4rem; margin: 2.25rem 0 .5rem; }
+h3 { font-size: 1.12rem; margin: 1.75rem 0 .4rem; }
+main p a, main li a, main td a, main dd a {
+  text-decoration: none;
+  background: linear-gradient(var(--marker), var(--marker)) 0 88% / 100% .38em no-repeat;
+}
+main p a:hover, main li a:hover, main td a:hover { background-size: 100% 100%; color: var(--marker-ink); }
+.summary { font-size: 1.12rem; line-height: 1.5; color: var(--soft); margin: 0 0 1.75rem; }
+.missing { border-bottom: 2px dotted var(--soft); cursor: help; }
+.tags { list-style: none; padding: 0; margin: 2.5rem 0 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; color: var(--soft); font-size: .9rem; }
+.tags li::before { content: "#"; }
+.listing dt { font-weight: 700; margin-top: 1.1rem; }
+.listing dd { margin: .1rem 0 0; color: var(--soft); }
+blockquote { margin: 1.25rem 0; padding-left: 1.1rem; border-left: 4px solid var(--marker); }
+pre { background: var(--wash); padding: 1rem; overflow: auto; font-size: .88rem; line-height: 1.5; }
+pre.mermaid { background: none; padding: 0; text-align: center; }
+code { font-family: ui-monospace, "Cascadia Code", Menlo, Consolas, "DejaVu Sans Mono", monospace; font-size: .9em; }
+table { display: block; overflow-x: auto; border-collapse: collapse; font-family: var(--ui); font-size: .95rem; line-height: 1.45; }
+th, td { text-align: left; vertical-align: top; padding: .5rem 1.25rem .5rem 0; border-bottom: 1px solid var(--line); }
+img { max-width: 100%; height: auto; }
+.math.block { overflow-x: auto; }
+
+aside { grid-area: side; padding: 2.75rem 1.25rem 2rem 0; font-size: .9rem; line-height: 1.4; }
+aside:empty { display: none; }
+body:has(> aside:empty) { grid-template-areas: "head main main" "foot foot foot"; }
+body:has(> aside:empty) main { justify-self: start; padding-right: 3rem; }
+body:has(> aside:empty) main:has(.graph) { max-width: 80rem; }
+aside h2 { font-size: .95rem; margin: 0 0 .4rem; }
+aside ul { list-style: none; margin: 0 0 1.5rem; padding: 0; }
+aside li { margin-bottom: .35rem; }
+aside .meta { line-height: 1.8; color: var(--soft); }
+footer { grid-area: foot; padding: 1rem 1.25rem; font-size: .85rem; color: var(--soft); border-top: 1px solid var(--line); }
+
+.graph { position: relative; height: 24rem; margin-bottom: 2rem; font-size: .88rem; }
+.graph.full { height: calc(100vh - 13rem); min-height: 26rem; }
+.graph canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.graph.full canvas { touch-action: none; }
+.graph canvas.over { cursor: pointer; }
+.graph .legend { position: absolute; left: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: .1rem .9rem; padding: .3rem .5rem .3rem 0; background: var(--paper); }
+.graph .legend label { display: flex; align-items: center; gap: .35rem; cursor: pointer; }
+.graph .legend input { accent-color: var(--ink); margin: 0; }
+.graph .legend i { width: .7rem; height: .7rem; border-radius: 50%; }
+.graph .zoom { position: absolute; right: 0; top: 0; display: flex; gap: .25rem; }
+.graph .zoom button, .menu { font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--soft); border-radius: 4px; padding: .2rem .6rem; cursor: pointer; }
+.graph .tip { position: absolute; pointer-events: none; width: max-content; max-width: 17rem; padding: .5rem .7rem; background: var(--ink); color: var(--paper); border-radius: 4px; line-height: 1.35; }
+.graph .tip b { display: block; }
+
+@media (max-width: 70rem) {
+  body, body:has(> aside:empty) { grid-template-columns: 14rem minmax(0, 1fr); column-gap: 2rem; padding-right: 1.5rem; grid-template-areas: "head main" "head side" "foot foot"; grid-template-rows: auto 1fr auto; }
+  aside { padding: 0 0 2rem; width: 100%; max-width: 44rem; justify-self: center; }
+  main, body:has(> aside:empty) main { padding-right: 0; padding-bottom: 2rem; }
+}
+@media (max-width: 46rem) {
+  body { display: block; padding: 0; }
+  header { padding: .9rem 1.1rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+  .js .menu { display: block; }
+  #nav { flex-basis: 100%; }
+  .js #nav:not(.open) { display: none; }
+  main, aside, body:has(> aside:empty) main { padding: 1.5rem 1.1rem; }
+  h1 { font-size: 1.8rem; }
+}
+@media print { header, aside, .graph { display: none; } body { display: block; } }
